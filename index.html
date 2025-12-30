@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Prism Optics Simulator V8 (Purple)</title>
+    <style>
+        :root { 
+            /* PURPLE THEME */
+            --primary: #7c3aed;      /* Violet 600 */
+            --accent: #8b5cf6;       /* Violet 500 */
+            --bg: #f5f3ff;           /* Violet 50 */
+            --text: #4c1d95;         /* Violet 900 */
+            --card: #ffffff; 
+            --dark-card: #2e1065;    /* Violet 950 */
+            --neon-green: #a78bfa;   /* Light Violet for dark bg contrast */
+            --highlight: #d8b4fe;    /* Violet 300 */
+            
+            --red-dot: #ef4444;
+            --blue-dot: #3b82f6;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg); color: var(--text); margin: 0; height: 100vh;
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        /* --- HEADER --- */
+        .header { 
+            background: var(--primary); color: white; padding: 15px; 
+            display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); z-index: 10; flex-shrink: 0; 
+        }
+        .header h1 { margin: 0; font-size: 1.1rem; font-weight: 700; text-align: center; }
+        .back-btn { background: rgba(255,255,255,0.2); border: none; color: white; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; visibility: hidden; width: fit-content; }
+
+        /* --- PAGES --- */
+        .page { 
+            flex: 1; overflow-y: auto; padding: 20px; display: none; 
+            flex-direction: column; align-items: center; gap: 20px;
+        }
+        .page.active { display: flex; }
+        .content-wrapper { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 15px; }
+
+        /* --- HOME --- */
+        #pageHome.active { justify-content: center; align-items: center; }
+        
+        .menu-card {
+            background: var(--card); border: 1px solid #e9d5ff; border-radius: 16px; padding: 25px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); cursor: pointer; transition: transform 0.1s;
+            display: flex; align-items: center; gap: 20px; text-align: left; width: 100%; box-sizing: border-box;
+        }
+        .menu-card:active { transform: scale(0.98); background: #f3e8ff; }
+        .menu-icon { width: 55px; height: 55px; background: #f3e8ff; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; color: var(--primary); flex-shrink: 0; }
+        .menu-text h3 { margin: 0 0 5px 0; font-size: 1.1rem; color: var(--primary); text-align: left; padding: 0; border: none; }
+        .menu-text p { margin: 0; font-size: 0.85rem; color: #6b7280; }
+
+        /* --- UI COMPONENTS --- */
+        .card { 
+            background: var(--card); padding: 20px; border-radius: 10px; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05); border: 1px solid #ddd6fe; 
+            width: 100%; box-sizing: border-box; text-align: center;
+        }
+        h3 { margin: 0 0 15px 0; font-size: 1rem; color: var(--primary); border-bottom: 2px solid #f3e8ff; padding-bottom: 5px; width: 100%; text-align: center; }
+        
+        /* --- VISUALIZER --- */
+        .viz-container {
+            background: white; border: 1px solid #ddd6fe; border-radius: 12px;
+            overflow: hidden; width: 100%; height: 260px; position: relative;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.03); margin-bottom: 10px;
+        }
+        #canvasDecenter { width: 100%; height: 100%; display: block; }
+
+        /* --- CONTROLS --- */
+        .control-card {
+            background-color: var(--dark-card); color: white; padding: 20px;
+            border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            width: 100%; box-sizing: border-box; margin-bottom: 10px;
+        }
+        .control-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: #d8b4fe; margin-bottom: 10px; display: block; }
+        input[type=range] { width: 100%; accent-color: var(--highlight); cursor: pointer; margin: 10px 0; height: 6px; background: #5b21b6; border-radius: 3px; appearance: none; }
+        .reading-display { font-family: "Courier New", monospace; color: var(--neon-green); font-size: 1.2rem; font-weight: bold; margin-top: 5px; text-align: center; }
+
+        /* --- CALCULATOR SPECIFIC --- */
+        .calc-form { 
+            display: flex; flex-direction: column; gap: 15px; 
+            align-items: center; 
+            width: 100%;
+        }
+        .calc-group { 
+            width: 100%; max-width: 300px; 
+            text-align: center; 
+        }
+        .calc-group label { display: block; font-size: 0.9rem; color: #6d28d9; margin-bottom: 5px; font-weight: 600; }
+        .calc-input { 
+            width: 100%; padding: 12px; border: 1px solid #c4b5fd; border-radius: 8px; 
+            font-size: 1.1rem; box-sizing: border-box; text-align: center; font-weight: bold; color: var(--text);
+        }
+        .calc-hint { font-size: 0.75rem; color: #8b5cf6; margin-top: 4px; }
+
+        /* --- SPLIT RESULT BOXES --- */
+        .split-results {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; margin-top: 15px;
+        }
+        .eye-result-card {
+            background: #f5f3ff; border: 2px solid #a78bfa; color: #4c1d95; 
+            padding: 15px; border-radius: 12px; text-align: center; box-sizing: border-box;
+        }
+        .eye-title { font-size: 0.8rem; font-weight: bold; text-transform: uppercase; color: #6d28d9; margin-bottom: 8px; border-bottom: 1px solid #c4b5fd; padding-bottom: 5px; }
+        .res-val { font-size: 1.4rem; font-weight: bold; color: #5b21b6; margin: 5px 0; }
+        .res-detail { font-size: 0.8rem; font-weight: bold; color: #6d28d9; margin-bottom: 2px; }
+        .res-sub { font-size: 0.7rem; color: #7c3aed; }
+
+        /* --- FOOTER --- */
+        .footer-branding { text-align: center; margin-top: 30px; padding-bottom: 20px; width: 100%; }
+        .footer-text { font-size: 0.85rem; font-style: italic; color: #6d28d9; margin-bottom: 15px; font-family: serif; }
+        .icons-row { display: flex; justify-content: center; align-items: center; gap: 20px; }
+        .footer-logo-img { height: 100px; width: auto; object-fit: contain; display: block; }
+        .social-icon { width: 28px; height: 28px; fill: #6d28d9; transition: transform 0.2s; cursor: pointer; }
+        .social-icon:hover { transform: scale(1.2); fill: var(--accent); }
+        .social-link { display: flex; align-items: center; justify-content: center; }
+
+        /* --- PRISM CANVAS --- */
+        .sim-container { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+        .sim-top { height: 350px; width: 100%; background: #fff; border: 1px solid #ddd; border-radius: 8px; position: relative; overflow: hidden; }
+        #canvasPrism { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+        .zoom-hint { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.1); color: #333; padding: 5px 10px; border-radius: 4px; font-size: 0.75rem; pointer-events: none; }
+
+        /* --- FEEDBACK --- */
+        .form-group { margin-bottom: 15px; text-align: left; }
+        .form-input { width: 100%; padding: 12px; border: 1px solid #c4b5fd; border-radius: 8px; font-size: 1rem; box-sizing: border-box; outline: none; }
+        textarea.form-input { height: 100px; resize: none; }
+        .rating-container { display: flex; gap: 10px; justify-content: center; margin-top: 5px; }
+        .rating-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #c4b5fd; background: white; color: #6d28d9; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .rating-btn.selected { background: var(--primary); color: white; border-color: var(--primary); transform: scale(1.1); }
+        .btn-submit { background: var(--primary); color: white; border: none; padding: 15px; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; width: 100%; margin-top: 10px; }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <button id="btnBack" class="back-btn">← Back</button>
+        <h1 id="pageTitle">Prism Optics Simulator</h1>
+        <div style="width:30px;"></div>
+    </div>
+
+    <div id="pageHome" class="page active">
+        <div class="content-wrapper">
+            
+            <div class="menu-card" onclick="nav('pagePrism', 'Free Rotation Prism')">
+                <div class="menu-icon">🔄</div>
+                <div class="menu-text"><h3>Rotatable Prism</h3><p>Rotate & See Light Deviation</p></div>
+            </div>
+
+            <div class="menu-card" onclick="nav('pageCalc', 'Advanced Calculator')">
+                <div class="menu-icon">🧮</div>
+                <div class="menu-text"><h3>Prentice Calculator</h3><p>Visual Decentration Tool</p></div>
+            </div>
+
+            <div class="footer-branding">
+                <p class="footer-text">Created by : Syafiq Cikgu Mata 2025 V1</p>
+                <div class="icons-row">
+                    <img src="logo.png" alt="Logo" class="footer-logo-img">
+                    
+                    <a href="https://www.linkedin.com/in/syafiqhakimiii/" target="_blank" class="social-link" title="LinkedIn">
+                        <svg class="social-icon" viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>
+                    </a>
+                    
+                    <a href="https://www.tiktok.com/@syafiqkimiii" target="_blank" class="social-link" title="TikTok">
+                        <svg class="social-icon" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>
+                    </a>
+                    
+                    <a href="https://buymeacoffee.com/msho" target="_blank" class="social-link" title="Buy Me Coffee">
+                        <svg class="social-icon" viewBox="0 0 24 24"><path d="M20,3H4V13A4,4 0 0,0 8,17H14A4,4 0 0,0 18,13H19A2,2 0 0,0 21,11V5A2,2 0 0,0 19,3M19,11H18V5H19V11M2,19H20V21H2V19Z"/></svg>
+                    </a>
+
+                    <a href="javascript:void(0)" onclick="nav('pageFeedback', 'Feedback')" class="social-link" title="Feedback">
+                        <svg class="social-icon" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pagePrism" class="page">
+        <div class="content-wrapper">
+            <div class="sim-container">
+                <div class="sim-top">
+                    <canvas id="canvasPrism"></canvas>
+                    <div class="zoom-hint">Pinch/Scroll to Zoom</div>
+                </div>
+            </div>
+            <div class="control-card">
+                <span class="control-label">Prism Power (Δ)</span>
+                <input type="range" id="sliderPower" min="1" max="15" step="0.5" value="6">
+                <div class="reading-display"><span id="valPower">6.00</span> Δ</div>
+                
+                <hr style="border-color:#5b21b6; margin: 15px 0;">
+                
+                <span class="control-label">Rotate Prism</span>
+                <input type="range" id="sliderRotate" min="0" max="360" step="1" value="0">
+                <div class="reading-display"><span id="valRotate">0</span>°</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pageCalc" class="page">
+        <div class="content-wrapper">
+            
+            <div class="card">
+                <h3>Decentration Visualizer</h3>
+                <div class="viz-container">
+                    <canvas id="canvasDecenter"></canvas>
+                </div>
+                <p style="text-align:center; font-size:0.8rem; color:#6d28d9; margin-bottom:15px;">
+                    <span style="color:var(--red-dot); font-weight:bold;">● Pupil</span> vs 
+                    <span style="color:var(--blue-dot); font-weight:bold;">● OC</span>
+                </p>
+
+                <div class="calc-form">
+                    <div class="calc-group">
+                        <label>1. Lens Power (Diopters)</label>
+                        <input type="number" id="inpPower" class="calc-input" placeholder="-2.00" value="-2.00" step="0.25">
+                    </div>
+                    <div class="calc-group">
+                        <label>2. Patient PD (mm)</label>
+                        <input type="number" id="inpPatPD" class="calc-input" placeholder="64" value="64">
+                    </div>
+                    <div class="calc-group">
+                        <label>3. Frame OCD (mm)</label>
+                        <input type="number" id="inpFramePD" class="calc-input" placeholder="70" value="70">
+                        <div class="calc-hint">Frame Optical Centre Distance</div>
+                    </div>
+                    <div class="calc-group">
+                        <label>4. Vertical Decentration (mm)</label>
+                        <input type="number" id="inpVertDec" class="calc-input" placeholder="0" value="0">
+                        <div class="calc-hint">Positive (+) = OC Higher than Pupil</div>
+                    </div>
+                    <button onclick="calculateAdvancedPrism()" style="width:100%; max-width:300px; padding:15px; background:var(--primary); color:white; border:none; border-radius:8px; font-weight:bold; font-size:1rem; cursor:pointer;">Calculate Result</button>
+                </div>
+
+                <div id="resultBox" class="split-results" style="display:none;">
+                    <div class="eye-result-card">
+                        <div class="eye-title">RIGHT EYE (OD)</div>
+                        <div id="resOdHorizVal" class="res-val">0.00 Δ</div>
+                        <div id="resOdHorizDir" class="res-detail">Base IN</div>
+                        <hr style="border-color:#a78bfa; opacity:0.5; margin:5px 0;">
+                        <div id="resOdVertVal" class="res-val" style="font-size:1.1rem;">0.00 Δ</div>
+                        <div id="resOdVertDir" class="res-sub">Base DOWN</div>
+                    </div>
+                    <div class="eye-result-card">
+                        <div class="eye-title">LEFT EYE (OS)</div>
+                        <div id="resOsHorizVal" class="res-val">0.00 Δ</div>
+                        <div id="resOsHorizDir" class="res-detail">Base IN</div>
+                        <hr style="border-color:#a78bfa; opacity:0.5; margin:5px 0;">
+                        <div id="resOsVertVal" class="res-val" style="font-size:1.1rem;">0.00 Δ</div>
+                        <div id="resOsVertDir" class="res-sub">Base DOWN</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="pageFeedback" class="page">
+        <div class="content-wrapper">
+            <div class="card">
+                <h3>We Value Your Feedback</h3>
+                <p style="color:#6d28d9; font-size:0.9rem; margin-bottom:20px;">Help Syafiq Cikgu Mata improve this app!</p>
+                
+                <div class="form-group">
+                    <label>Name</label><input type="text" id="fbName" class="form-input" placeholder="Your Name">
+                </div>
+                <div class="form-group">
+                    <label>Country</label><input type="text" id="fbCountry" class="form-input" placeholder="Your Country">
+                </div>
+                
+                <div class="rating-container" id="ratingContainer">
+                    <div class="rating-btn" onclick="selectRating(1)">1</div>
+                    <div class="rating-btn" onclick="selectRating(2)">2</div>
+                    <div class="rating-btn" onclick="selectRating(3)">3</div>
+                    <div class="rating-btn" onclick="selectRating(4)">4</div>
+                    <div class="rating-btn" onclick="selectRating(5)">5</div>
+                </div>
+
+                <div class="form-group" style="margin-top:15px;">
+                    <label>Comment</label>
+                    <textarea id="fbComment" class="form-input" placeholder="Optional..."></textarea>
+                </div>
+
+                <button id="btnSubmitFb" class="btn-submit" onclick="submitFeedback()">Submit Feedback</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- !!! PASTE GOOGLE APPS SCRIPT URL HERE !!! ---
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwGJY2bMlSBWfyw3Q-y-hlAhh1qS4EeRUnte7nTIX-YnYtu_Jnm8wUXijjRHAaYASWY-w/exec";
+
+    // --- NAV LOGIC ---
+    function nav(pageId, title) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(pageId).classList.add('active');
+        document.getElementById('pageTitle').innerText = title;
+        document.getElementById('btnBack').style.visibility = 'visible';
+        
+        if(pageId === 'pagePrism') setTimeout(updatePrismRot, 100);
+        if(pageId === 'pageCalc') setTimeout(drawDecentrationViz, 100);
+    }
+    
+    document.getElementById('btnBack').addEventListener('click', () => {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById('pageHome').classList.add('active');
+        document.getElementById('pageTitle').innerText = 'Prism Optics Simulator';
+        document.getElementById('btnBack').style.visibility = 'hidden';
+    });
+
+    // --- CHILD 1: ROTATABLE PRISM ---
+    const cvs = document.getElementById('canvasPrism');
+    const ctx = cvs.getContext('2d');
+    const sliderPower = document.getElementById('sliderPower');
+    const sliderRotate = document.getElementById('sliderRotate');
+    const valPower = document.getElementById('valPower');
+    const valRotate = document.getElementById('valRotate');
+    let cam = { x: 0, y: 0, scale: 1.0 };
+    let isDragging = false, lastPoint = { x: 0, y: 0 };
+
+    sliderPower.addEventListener('input', updatePrismRot);
+    sliderRotate.addEventListener('input', updatePrismRot);
+
+    // Zoom/Pan
+    cvs.addEventListener('wheel', (e) => { e.preventDefault(); cam.scale = Math.max(0.5, Math.min(cam.scale + (e.deltaY > 0 ? -0.1 : 0.1), 3.0)); updatePrismRot(); });
+    cvs.addEventListener('pointerdown', (e) => { isDragging = true; lastPoint = {x:e.clientX, y:e.clientY}; cvs.setPointerCapture(e.pointerId); });
+    cvs.addEventListener('pointermove', (e) => { if(!isDragging) return; cam.x += e.clientX - lastPoint.x; cam.y += e.clientY - lastPoint.y; lastPoint = {x:e.clientX, y:e.clientY}; updatePrismRot(); });
+    cvs.addEventListener('pointerup', () => isDragging = false);
+    
+    function updatePrismRot() {
+        let p = parseFloat(sliderPower.value);
+        let deg = parseInt(sliderRotate.value);
+        valPower.innerText = p.toFixed(2); valRotate.innerText = deg;
+        const w = cvs.width = cvs.clientWidth * 2; const h = cvs.height = cvs.clientHeight * 2;
+        ctx.resetTransform(); ctx.scale(2, 2); ctx.clearRect(0,0, w/2, h/2);
+        ctx.translate(w/4 + cam.x, h/4 + cam.y); ctx.scale(cam.scale, cam.scale);
+
+        const prismX = 50; const objX = -200;
+        
+        // OBJECT (APPLE) - Size 45px
+        ctx.font = "45px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("🍎", objX, 0); 
+        ctx.fillStyle = "#333"; ctx.font = "12px sans-serif"; ctx.fillText("Object", objX, 35);
+
+        // --- DRAW ROTATING PRISM ---
+        ctx.save(); 
+        ctx.translate(prismX, 0); 
+        ctx.rotate(deg * Math.PI / 180);
+        ctx.beginPath(); ctx.moveTo(0, -50); ctx.lineTo(40, 50); ctx.lineTo(-40, 50); ctx.closePath();
+        ctx.fillStyle = "rgba(124, 58, 237, 0.2)"; ctx.fill(); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = "#7c3aed"; ctx.font = "bold 14px sans-serif"; ctx.fillText("BASE", 0, 70); 
+        ctx.restore();
+
+        // --- RAY TRACING ---
+        ctx.beginPath(); ctx.moveTo(objX + 25, 0); ctx.lineTo(prismX - 25, 0); ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2; ctx.stroke();
+        let rad = deg * Math.PI / 180;
+        let devStrength = p * 6; 
+        let devX = -Math.sin(rad) * devStrength; 
+        let devY = Math.cos(rad) * devStrength;  
+        let exitX = prismX + 25; 
+        let targetX = exitX + 150 + devX;
+        let targetY = 0 + devY;
+        
+        ctx.beginPath(); ctx.moveTo(exitX, 0); ctx.lineTo(targetX, targetY); ctx.stroke();
+        
+        // EYE - Size 45px (Matches Apple)
+        ctx.font = "45px sans-serif";
+        ctx.fillText("👁️", targetX + 40, targetY);
+        
+        // VIRTUAL IMAGE - Size 45px (Matches Object - No Magnification)
+        ctx.save();
+        ctx.setLineDash([5,5]); ctx.strokeStyle = "#3b82f6";
+        ctx.beginPath(); ctx.moveTo(targetX, targetY);
+        let m = (targetY - 0) / (targetX - exitX);
+        let virtY = m * (objX - targetX) + targetY;
+        ctx.lineTo(objX, virtY); ctx.stroke();
+        ctx.restore();
+        
+        ctx.globalAlpha = 0.5;
+        // Same Font Size 45px
+        ctx.font = "45px sans-serif";
+        ctx.fillText("🍎", objX, virtY);
+        ctx.globalAlpha = 1.0;
+        ctx.fillStyle = "#3b82f6"; ctx.font = "bold 12px sans-serif";
+        ctx.fillText("Image", objX, virtY - 35);
+    }
+
+    // --- CHILD 2: DECENTRATION ---
+    const inpPower = document.getElementById('inpPower');
+    const inpPatPD = document.getElementById('inpPatPD');
+    const inpFramePD = document.getElementById('inpFramePD');
+    const inpVertDec = document.getElementById('inpVertDec');
+    
+    [inpPower, inpPatPD, inpFramePD, inpVertDec].forEach(el => el.addEventListener('input', drawDecentrationViz));
+
+    function drawDecentrationViz() {
+        const cvsD = document.getElementById('canvasDecenter');
+        if(!cvsD) return;
+        const ctxD = cvsD.getContext('2d');
+        const w = cvsD.width = cvsD.clientWidth * 2;
+        const h = cvsD.height = cvsD.clientHeight * 2;
+        ctxD.scale(2, 2); ctxD.clearRect(0,0, w/2, h/2);
+
+        const patPD = parseFloat(inpPatPD.value) || 64;
+        const framePD = parseFloat(inpFramePD.value) || 70;
+        const vertDec = parseFloat(inpVertDec.value) || 0;
+
+        const centerX = w/4; const centerY = h/4; const pxScale = 3; 
+        const lensHalfWidth = 90; const lensHalfHeight = 70;
+
+        const frameHalf = (framePD / 2) * pxScale;
+        const ocLeftX = centerX - frameHalf; const ocRightX = centerX + frameHalf; const ocY = centerY; 
+        const patHalf = (patPD / 2) * pxScale;
+        const pupLeftX = centerX - patHalf; const pupRightX = centerX + patHalf;
+        const pupY = ocY + (vertDec * pxScale);
+
+        const leftInnerX = ocLeftX + lensHalfWidth; const rightInnerX = ocRightX - lensHalfWidth;
+        const bridgeY = centerY - 15;
+        
+        ctxD.beginPath();
+        if(leftInnerX < rightInnerX) {
+            ctxD.moveTo(leftInnerX, bridgeY); ctxD.quadraticCurveTo(centerX, bridgeY - 25, rightInnerX, bridgeY);
+            ctxD.lineWidth = 6; ctxD.strokeStyle = "#94a3b8"; ctxD.stroke(); ctxD.lineWidth = 1; 
+        }
+
+        drawEyeSystem(ctxD, ocLeftX, ocY, pupLeftX, pupY);
+        drawEyeSystem(ctxD, ocRightX, ocY, pupRightX, pupY);
+
+        function drawEyeSystem(c, lensX, lensY, pupilX, pupilY) {
+            c.beginPath(); c.roundRect(lensX - lensHalfWidth, lensY - lensHalfHeight, lensHalfWidth*2, lensHalfHeight*2, 20);
+            c.fillStyle = "rgba(0,0,0,0.15)"; c.fill(); c.strokeStyle = "#475569"; c.lineWidth = 6; c.stroke(); c.lineWidth = 1;
+
+            c.beginPath(); c.ellipse(pupilX, pupilY, 45, 28, 0, 0, Math.PI*2); c.fillStyle = "#fce7f3"; c.fill(); c.stroke();
+            c.beginPath(); c.arc(pupilX, pupilY, 18, 0, Math.PI*2); c.fillStyle = "#4a2c2a"; c.fill();
+            c.beginPath(); c.arc(pupilX, pupilY, 5, 0, Math.PI*2); c.fillStyle = "#ef4444"; c.fill();
+            c.beginPath(); c.arc(lensX, lensY, 5, 0, Math.PI*2); c.fillStyle = "#3b82f6"; c.fill();
+
+            if (Math.abs(lensX - pupilX) > 1 || Math.abs(lensY - pupilY) > 1) {
+                c.beginPath(); c.moveTo(pupilX, pupilY); c.lineTo(lensX, pupilY); c.lineTo(lensX, lensY);
+                c.strokeStyle = "#333"; c.setLineDash([2,2]); c.lineWidth = 1; c.stroke(); c.setLineDash([]);
+            }
+        }
+    }
+
+    function calculateAdvancedPrism() {
+        const power = parseFloat(inpPower.value);
+        const patPD = parseFloat(inpPatPD.value);
+        const framePD = parseFloat(inpFramePD.value);
+        const vertDecInput = parseFloat(inpVertDec.value);
+
+        if(isNaN(power) || isNaN(patPD) || isNaN(framePD) || isNaN(vertDecInput)) return alert("Enter numbers");
+
+        const totalDiff = framePD - patPD; const horizDecPerEye = Math.abs(totalDiff) / 2;
+        let horizPrism = (horizDecPerEye / 10) * Math.abs(power);
+        let decDir = (framePD > patPD) ? "IN" : "OUT"; 
+        let baseDir = "";
+        if (power > 0) baseDir = (decDir === "IN") ? "Base OUT (BO)" : "Base IN (BI)";
+        else baseDir = (decDir === "IN") ? "Base IN (BI)" : "Base OUT (BO)";
+        if (horizDecPerEye === 0) baseDir = "None";
+
+        let vertPrism = (Math.abs(vertDecInput) / 10) * Math.abs(power);
+        let vBaseOD = "";
+        if (vertDecInput > 0) vBaseOD = (power > 0) ? "Base UP (BU)" : "Base DOWN (BD)";
+        else if (vertDecInput < 0) vBaseOD = (power > 0) ? "Base DOWN (BD)" : "Base UP (BU)";
+        else vBaseOD = "None";
+
+        document.getElementById('resultBox').style.display = 'grid';
+        document.getElementById('resOdHorizVal').innerText = horizPrism.toFixed(2) + " Δ";
+        document.getElementById('resOdHorizDir').innerText = baseDir;
+        document.getElementById('resOdVertVal').innerText = vertPrism.toFixed(2) + " Δ";
+        document.getElementById('resOdVertDir').innerText = vBaseOD;
+
+        document.getElementById('resOsHorizVal').innerText = horizPrism.toFixed(2) + " Δ";
+        document.getElementById('resOsHorizDir').innerText = baseDir;
+        document.getElementById('resOsVertVal').innerText = vertPrism.toFixed(2) + " Δ";
+        document.getElementById('resOsVertDir').innerText = vBaseOD;
+        
+        drawDecentrationViz();
+    }
+
+    // --- FEEDBACK BACKEND ---
+    let selectedRating = 0;
+    function selectRating(r) { selectedRating = r; document.querySelectorAll('.rating-btn').forEach(b => b.classList.remove('selected')); document.querySelectorAll('.rating-btn')[r-1].classList.add('selected'); }
+    
+    function submitFeedback() {
+        const name = document.getElementById('fbName').value;
+        const country = document.getElementById('fbCountry').value;
+        const comment = document.getElementById('fbComment').value;
+        
+        if(!name || selectedRating === 0) {
+            alert("Please provide Name and Rating.");
+            return;
+        }
+
+        if(SCRIPT_URL.includes("PASTE_YOUR")) {
+            alert("Error: Google Script URL not set in code!");
+            return;
+        }
+
+        const btn = document.getElementById('btnSubmitFb');
+        btn.innerText = "Sending...";
+        btn.disabled = true;
+
+        const data = {
+            name: name,
+            country: country,
+            rating: selectedRating,
+            comment: comment
+        };
+
+        fetch(SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors', 
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' }
+        }).then(() => {
+            alert("Feedback Sent! Thank you.");
+            document.getElementById('fbName').value = "";
+            document.getElementById('fbCountry').value = "";
+            document.getElementById('fbComment').value = "";
+            selectRating(0);
+            document.querySelectorAll('.rating-btn').forEach(b => b.classList.remove('selected'));
+            btn.innerText = "Submit Feedback";
+            btn.disabled = false;
+            nav('pageHome', 'Prism Optics Simulator');
+        }).catch(err => {
+            alert("Error sending feedback. Check console.");
+            console.error(err);
+            btn.innerText = "Submit Feedback";
+            btn.disabled = false;
+        });
+    }
+    
+    setTimeout(updatePrismRot, 100);
+</script>
+</body>
+</html>
